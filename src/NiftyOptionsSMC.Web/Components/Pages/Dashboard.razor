@@ -1,0 +1,273 @@
+@page "/dashboard"
+@rendermode InteractiveServer
+@using NiftyOptionsSMC.Application.Abstractions
+@using NiftyOptionsSMC.Application.DecisionSupport
+@using NiftyOptionsSMC.Domain.Entities
+@using System.Text.Json
+@inject IReferenceDataRepository ReferenceDataRepository
+@inject IOptionChainRepository OptionChainRepository
+@inject IOiAnalyticsRepository OiAnalyticsRepository
+@inject IMarketBiasRepository MarketBiasRepository
+@inject IVpaSignalRepository VpaSignalRepository
+@inject IAlertRepository AlertRepository
+@inject IDashboardUpdateNotifier UpdateNotifier
+@implements IAsyncDisposable
+
+<PageTitle>NiftyOptionsSMC — Dashboard</PageTitle>
+
+<h1>Live Dashboard</h1>
+<p class="text-muted">
+    Reads directly from SQLite — every card below reflects whatever the polling worker last persisted, refreshed
+    automatically as new poll cycles land. This is a technical indicator readout, not a trade instruction.
+</p>
+
+@if (_symbols is null)
+{
+    <p><em>Loading…</em></p>
+}
+else if (_symbols.Count == 0)
+{
+    <div class="alert alert-info">
+        No symbols tracked yet — the polling worker registers NIFTY/BANKNIFTY on first run. If this is a fresh
+        deployment, confirm the worker is running and can reach nseindia.com.
+    </div>
+}
+else
+{
+    <div class="row">
+        @foreach (var symbol in _symbols)
+        {
+            var card = _cards.GetValueOrDefault(symbol.Code);
+            <div class="col-lg-6 mb-4">
+                <div class="card h-100">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <strong>@symbol.Code</strong>
+                        @if (card?.Snapshot is not null)
+                        {
+                            <span class="text-muted small">as of @card.Snapshot.CapturedAtUtc.ToLocalTime().ToString("HH:mm:ss")</span>
+                        }
+                    </div>
+                    <div class="card-body">
+                        @if (card?.Snapshot is null)
+                        {
+                            <p class="text-muted mb-0"><em>No data yet — waiting for the first poll cycle.</em></p>
+                        }
+                        else
+                        {
+                            <dl class="row mb-2">
+                                <dt class="col-sm-5">Spot</dt><dd class="col-sm-7">@card.Snapshot.UnderlyingValue.ToString("N1")</dd>
+                                <dt class="col-sm-5">Expiry</dt><dd class="col-sm-7">@card.Snapshot.ExpiryDate.ToString("dd-MMM-yyyy")</dd>
+                                @if (card.OiAnalytics is not null)
+                                {
+                                    <dt class="col-sm-5">PCR</dt><dd class="col-sm-7">@card.OiAnalytics.Pcr.ToString("F3")</dd>
+                                    <dt class="col-sm-5">Max Pain</dt><dd class="col-sm-7">@card.OiAnalytics.MaxPainStrike.ToString("N0")</dd>
+                                    <dt class="col-sm-5">Call / Put Exits</dt>
+                                    <dd class="col-sm-7">@card.OiAnalytics.CallExits / @card.OiAnalytics.PutExits</dd>
+                                    <dt class="col-sm-5">Call / Put ITM continuation</dt>
+                                    <dd class="col-sm-7">@card.OiAnalytics.CallItm / @card.OiAnalytics.PutItm</dd>
+                                }
+                            </dl>
+
+                            @if (card.Bias is not null)
+                            {
+                                <div class="p-2 rounded @BiasCssClass(card.Bias.Direction)">
+                                    <strong>@card.Bias.Direction</strong>
+                                    — score @card.Bias.Score.ToString("F2"), confidence @card.Bias.Confidence.ToString("F2")
+                                    @if (card.Trend is not null && card.Trend.Trend != BiasTrend.InsufficientHistory)
+                                    {
+                                        <span class="badge @TrendCssClass(card.Trend.Trend) ms-2">@card.Trend.Trend</span>
+                                    }
+                                </div>
+
+                                @if (card.Trend is not null)
+                                {
+                                    <p class="text-muted small mt-1 mb-0">@card.Trend.Rationale</p>
+                                }
+
+                                @if (card.Factors is not null)
+                                {
+                                    <details class="mt-2">
+                                        <summary class="text-muted small">Why? (@card.Factors.Count factors)</summary>
+                                        <ul class="small mb-0">
+                                            @foreach (var factor in card.Factors)
+                                            {
+                                                <li><strong>@factor.Name</strong> (@factor.Contribution.ToString("+0.000;-0.000")): @factor.Rationale</li>
+                                            }
+                                        </ul>
+                                    </details>
+                                }
+
+                                @if (card.Accuracy is not null)
+                                {
+                                    <div class="mt-2 p-2 rounded bg-light">
+                                        <div class="d-flex justify-content-between align-items-center">
+                                            <span class="small"><strong>Track record</strong> (@_accuracyConfig.LookaheadSteps polls ahead)</span>
+                                            @if (card.Accuracy.HitRate is not null)
+                                            {
+                                                <span class="badge @AccuracyCssClass(card.Accuracy.HitRate.Value)">@((card.Accuracy.HitRate.Value * 100).ToString("F0"))% (@card.Accuracy.Hits/@card.Accuracy.TotalEvaluated)</span>
+                                            }
+                                        </div>
+                                        <p class="text-muted small mb-0 mt-1">@card.Accuracy.SampleSizeCaveat This is a retrospective read on this indicator's own recent directional calls, not a guarantee of future performance.</p>
+                                    </div>
+                                }
+                            }
+
+                            @if (card.LatestVpaSignal is not null)
+                            {
+                                <div class="mt-2 p-2 rounded border">
+                                    <div class="d-flex justify-content-between align-items-center">
+                                        <span>
+                                            <strong>VPA:</strong> @card.LatestVpaSignal.SignalType
+                                            @if (card.LatestVpaSignal.Direction is not null)
+                                            {
+                                                <span class="badge @DirectionCssClass(card.LatestVpaSignal.Direction) ms-1">@card.LatestVpaSignal.Direction</span>
+                                            }
+                                        </span>
+                                        <span class="text-muted small">@card.LatestVpaSignal.BarTimestamp.ToLocalTime().ToString("HH:mm:ss")</span>
+                                    </div>
+                                    <p class="text-muted small mb-0 mt-1">@card.LatestVpaSignal.Rationale</p>
+                                </div>
+                            }
+                        }
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<h2 class="mt-4">Recent Alerts</h2>
+@if (_recentAlerts is null)
+{
+    <p><em>Loading…</em></p>
+}
+else if (_recentAlerts.Count == 0)
+{
+    <p class="text-muted"><em>No alerts fired yet — alerts only fire when a bias reading crosses the configured confidence threshold (and respects a per-symbol cooldown once one has fired).</em></p>
+}
+else
+{
+    <table class="table table-sm">
+        <thead><tr><th>Sent (UTC)</th><th>Channel</th><th>Status</th><th>Payload</th></tr></thead>
+        <tbody>
+            @foreach (var alert in _recentAlerts)
+            {
+                <tr>
+                    <td>@alert.SentAtUtc.ToString("u")</td>
+                    <td>@alert.Channel</td>
+                    <td>@alert.AckStatus</td>
+                    <td class="text-break small">@alert.Payload</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private sealed record SymbolCard(
+        OptionChainSnapshot? Snapshot,
+        OiAnalyticsSnapshot? OiAnalytics,
+        MarketBiasSnapshot? Bias,
+        IReadOnlyList<BiasFactor>? Factors,
+        BiasTrendResult? Trend,
+        VpaSignal? LatestVpaSignal,
+        SignalAccuracyResult? Accuracy);
+
+    private const int TrendWindow = 5;
+    private const int AccuracyHistoryWindow = 100;
+    private readonly SignalAccuracyConfig _accuracyConfig = new(LookaheadSteps: 5);
+
+    private IReadOnlyList<Symbol>? _symbols;
+    private readonly Dictionary<string, SymbolCard> _cards = new();
+    private IReadOnlyList<Alert>? _recentAlerts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        UpdateNotifier.SymbolUpdated += OnSymbolUpdatedAsync;
+        await RefreshAllAsync();
+    }
+
+    private async Task OnSymbolUpdatedAsync(string symbol)
+    {
+        await RefreshSymbolAsync(symbol);
+        await RefreshAlertsAsync();
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private async Task RefreshAllAsync()
+    {
+        _symbols = await ReferenceDataRepository.GetActiveSymbolsAsync();
+        foreach (var symbol in _symbols)
+            await RefreshSymbolAsync(symbol.Code);
+        await RefreshAlertsAsync();
+    }
+
+    private async Task RefreshSymbolAsync(string symbolCode)
+    {
+        var symbol = await ReferenceDataRepository.GetSymbolByCodeAsync(symbolCode);
+        if (symbol is null)
+            return;
+
+        var bias = await MarketBiasRepository.GetLatestAsync(symbol.SymbolId);
+        var snapshot = bias is not null ? await OptionChainRepository.GetByIdAsync(bias.SnapshotId) : null;
+        var oiAnalytics = bias is not null ? await OiAnalyticsRepository.GetForSnapshotAsync(bias.SnapshotId) : null;
+        var factors = bias is not null
+            ? JsonSerializer.Deserialize<List<BiasFactor>>(bias.FactorsJson)
+            : null;
+
+        BiasTrendResult? trend = null;
+        SignalAccuracyResult? accuracy = null;
+        if (bias is not null)
+        {
+            var recentHistory = await MarketBiasRepository.GetRecentAsync(symbol.SymbolId, TrendWindow);
+            trend = BiasTrendAnalyzer.Analyze(recentHistory.Select(h => h.Score).ToList());
+
+            var pointsForAccuracy = await MarketBiasRepository.GetRecentWithSpotAsync(symbol.SymbolId, AccuracyHistoryWindow);
+            var mapped = pointsForAccuracy
+                .Select(p => new BiasReadingPoint(p.CreatedAtUtc, Enum.Parse<BiasDirection>(p.Direction), p.Spot))
+                .ToList();
+            accuracy = SignalAccuracyCalculator.Evaluate(mapped, _accuracyConfig);
+        }
+
+        var latestVpaSignal = await VpaSignalRepository.GetLatestAsync(symbol.SymbolId);
+
+        _cards[symbolCode] = new SymbolCard(snapshot, oiAnalytics, bias, factors, trend, latestVpaSignal, accuracy);
+    }
+
+    private async Task RefreshAlertsAsync() => _recentAlerts = await AlertRepository.GetRecentAsync(20);
+
+    private static string BiasCssClass(string direction) => direction switch
+    {
+        nameof(BiasDirection.Bullish) => "bg-success-subtle text-success-emphasis",
+        nameof(BiasDirection.Bearish) => "bg-danger-subtle text-danger-emphasis",
+        _ => "bg-secondary-subtle text-secondary-emphasis",
+    };
+
+    private static string TrendCssClass(BiasTrend trend) => trend switch
+    {
+        BiasTrend.Strengthening => "text-bg-success",
+        BiasTrend.Weakening => "text-bg-warning",
+        BiasTrend.Reversing => "text-bg-danger",
+        _ => "text-bg-secondary",
+    };
+
+    private static string DirectionCssClass(NiftyOptionsSMC.Domain.Enums.Direction? direction) => direction switch
+    {
+        NiftyOptionsSMC.Domain.Enums.Direction.Bullish => "text-bg-success",
+        NiftyOptionsSMC.Domain.Enums.Direction.Bearish => "text-bg-danger",
+        _ => "text-bg-secondary",
+    };
+
+    private static string AccuracyCssClass(double hitRate) => hitRate switch
+    {
+        >= 0.6 => "text-bg-success",
+        >= 0.4 => "text-bg-secondary",
+        _ => "text-bg-danger",
+    };
+
+    public ValueTask DisposeAsync()
+    {
+        UpdateNotifier.SymbolUpdated -= OnSymbolUpdatedAsync;
+        return ValueTask.CompletedTask;
+    }
+}

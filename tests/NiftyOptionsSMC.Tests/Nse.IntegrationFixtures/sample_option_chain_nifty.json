@@ -1,0 +1,67 @@
+{
+  "records": {
+    "expiryDates": ["03-Jul-2026", "10-Jul-2026"],
+    "underlyingValue": 24818.4,
+    "timestamp": "05-Jul-2026 15:29:59",
+    "data": [
+      {
+        "strikePrice": 24700,
+        "expiryDate": "03-Jul-2026",
+        "CE": {
+          "openInterest": 654321,
+          "changeinOpenInterest": -12000,
+          "lastPrice": 210.10,
+          "impliedVolatility": 14.05,
+          "totalTradedVolume": 1899234,
+          "bidQty": 250, "bidprice": 209.5,
+          "askQty": 300, "askPrice": 210.6
+        },
+        "PE": {
+          "openInterest": 987654,
+          "changeinOpenInterest": 34000,
+          "lastPrice": 95.40,
+          "impliedVolatility": 13.80,
+          "totalTradedVolume": 2410394,
+          "bidQty": 400, "bidprice": 95.0,
+          "askQty": 350, "askPrice": 95.8
+        }
+      },
+      {
+        "strikePrice": 24800,
+        "expiryDate": "03-Jul-2026",
+        "CE": {
+          "openInterest": 812345,
+          "changeinOpenInterest": 45210,
+          "lastPrice": 142.35,
+          "impliedVolatility": 13.42,
+          "totalTradedVolume": 2210394,
+          "bidQty": 300, "bidprice": 141.9,
+          "askQty": 450, "askPrice": 142.8
+        },
+        "PE": {
+          "openInterest": 723456,
+          "changeinOpenInterest": -8000,
+          "lastPrice": 128.75,
+          "impliedVolatility": 13.55,
+          "totalTradedVolume": 1980123,
+          "bidQty": 280, "bidprice": 128.2,
+          "askQty": 320, "askPrice": 129.1
+        }
+      },
+      {
+        "strikePrice": 26000,
+        "expiryDate": "03-Jul-2026",
+        "CE": {
+          "openInterest": 1200,
+          "changeinOpenInterest": 50,
+          "lastPrice": 0.85,
+          "impliedVolatility": 0,
+          "totalTradedVolume": 340,
+          "bidQty": 0, "bidprice": 0,
+          "askQty": 500, "askPrice": 0.9
+        },
+        "PE": null
+      }
+    ]
+  }
+}

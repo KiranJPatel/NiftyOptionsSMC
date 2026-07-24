@@ -1,0 +1,40 @@
+using NiftyOptionsSMC.Tests.Alerting;
+using NiftyOptionsSMC.Tests.DecisionSupport;
+using NiftyOptionsSMC.Tests.Formulas;
+using NiftyOptionsSMC.Tests.NseFixtures;
+using NiftyOptionsSMC.Tests.Persistence;
+using NiftyOptionsSMC.Tests.Security;
+using NiftyOptionsSMC.Tests.TestFramework;
+using NiftyOptionsSMC.Tests.VolumePriceAnalysis;
+using NiftyOptionsSMC.Tests.Workers;
+
+var runner = new TestRunner();
+
+runner.AddSuite(PcrAndBuildUpTests.BuildSuite());
+runner.AddSuite(MaxPainTests.BuildSuite());
+runner.AddSuite(OiBoundaryTests.BuildSuite());
+runner.AddSuite(EdgeRankingTests.BuildSuite());
+runner.AddSuite(BlackScholesMertonTests.BuildSuite());
+runner.AddSuite(DataQualityTests.BuildSuite());
+runner.AddSuite(NseFixtureTests.BuildSuite());
+runner.AddSuite(BarClassifierTests.BuildSuite());
+runner.AddSuite(VolumePriceAnalyzerTests.BuildSuite());
+runner.AddSuite(BarAggregatorTests.BuildSuite());
+runner.AddSuite(MarketBiasCalculatorTests.BuildSuite());
+runner.AddSuite(BiasTrendAnalyzerTests.BuildSuite());
+runner.AddSuite(SignalAccuracyCalculatorTests.BuildSuite());
+runner.AddSuite(OptionChainBiasAnalyzerTests.BuildSuite());
+runner.AddSuite(ReferenceDataRepositoryTests.BuildSuite());
+runner.AddSuite(OptionChainAndAnalyticsRepositoryTests.BuildSuite());
+runner.AddSuite(VpaSignalRepositoryTests.BuildSuite());
+runner.AddSuite(SchemaEvolutionTests.BuildSuite());
+runner.AddSuite(MarketBiasSnapshotsMigrationTests.BuildSuite());
+runner.AddSuite(OiAnalyticsPollingWorkerStalenessTests.BuildSuite());
+runner.AddSuite(ApiKeyComparerTests.BuildSuite());
+runner.AddSuite(BiasAlertAndSignalDefinitionRepositoryTests.BuildSuite());
+runner.AddSuite(MarketBiasConfigFactoryTests.BuildSuite());
+runner.AddSuite(DatabaseBackupServiceTests.BuildSuite());
+runner.AddSuite(DataRetentionServiceTests.BuildSuite());
+runner.AddSuite(AlertDispatcherTests.BuildSuite());
+
+return runner.RunAll();

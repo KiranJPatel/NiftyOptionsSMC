@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>12.0</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>NiftyOptionsSMC.Tests</RootNamespace>
+    <AssemblyName>NiftyOptionsSMC.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NiftyOptionsSMC.Domain\NiftyOptionsSMC.Domain.csproj" />
+    <ProjectReference Include="..\..\src\NiftyOptionsSMC.Application\NiftyOptionsSMC.Application.csproj" />
+    <ProjectReference Include="..\..\src\NiftyOptionsSMC.Infrastructure\NiftyOptionsSMC.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\src\NiftyOptionsSMC.Workers\NiftyOptionsSMC.Workers.csproj" />
+    <ProjectReference Include="..\..\src\NiftyOptionsSMC.Web\NiftyOptionsSMC.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="Nse.IntegrationFixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
